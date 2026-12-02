@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Share your feedback</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--text:#1b1f2a;--mute:#667085;--line:#d9dde7;--star:#f5a623;--btn:#2f5bea;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#12141a;--card:#1c1f28;--text:#eef0f5;--mute:#9aa3b5;--line:#2e3340;--btn:#5b82ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
+main{max-width:520px;margin:0 auto;padding:24px 16px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+h1{font-size:1.5rem;margin:0 0 4px}
+p{color:var(--mute);margin:0 0 14px}
+.stars{display:flex;gap:6px;margin:6px 0 4px}
+.stars button{background:none;border:0;font-size:2.6rem;line-height:1;cursor:pointer;color:var(--line);padding:2px}
+.stars button.on{color:var(--star)}
+#rlabel{min-height:1.4em;color:var(--mute);font-size:.95rem;margin-bottom:8px}
+label{display:block;font-weight:600;font-size:.9rem;margin:12px 0 4px}
+input,textarea{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+textarea{min-height:110px;resize:vertical}
+#send{width:100%;margin-top:16px;padding:13px;font:inherit;font-weight:600;border:0;border-radius:10px;background:var(--btn);color:#fff;cursor:pointer}
+#send:disabled{opacity:.5;cursor:not-allowed}
+#msg{margin-top:12px}
+.err{color:#d64545}
+.hp{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<main>
+  <div class="card" id="card">
+    <h1>How did we do?</h1>
+    <p>Tap a star to rate your experience, then tell us more below.</p>
+    <div class="stars" id="stars" role="radiogroup" aria-label="Rating out of 5"></div>
+    <div id="rlabel">Tap to rate</div>
+
+    <label for="name">Name (optional)</label>
+    <input id="name" maxlength="60" autocomplete="name">
+
+    <label for="comment">Your feedback</label>
+    <textarea id="comment" maxlength="1000" placeholder="What went well? What could be better?"></textarea>
+
+    <input type="checkbox" id="botcheck" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+    <button id="send" disabled>Send feedback</button>
+    <div id="msg" aria-live="polite"></div>
+  </div>
+</main>
+
+<script>
+// 1. Get a free access key at https://web3forms.com (enter your email, the key is sent to you).
+// 2. Paste it between the quotes below.
+var ACCESS_KEY = "10580da7-2df6-405b-8f37-4e1ab7f987ab";
+
+var words = ["", "Poor", "Fair", "Good", "Very good", "Excellent"];
+var rating = 0;
+var starsEl = document.getElementById("stars");
+var sendBtn = document.getElementById("send");
+var msg = document.getElementById("msg");
+
+for (var i = 1; i <= 5; i++) {
+  (function (n) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = "\u2605";
+    b.setAttribute("aria-label", n + " star" + (n > 1 ? "s" : ""));
+    b.onclick = function () { rating = n; paint(); };
+    starsEl.appendChild(b);
+  })(i);
+}
+
+function paint() {
+  Array.prototype.forEach.call(starsEl.children, function (b, i) {
+    b.className = i < rating ? "on" : "";
+  });
+  document.getElementById("rlabel").textContent = words[rating] || "Tap to rate";
+  sendBtn.disabled = !rating;
+}
+
+sendBtn.onclick = function () {
+  msg.className = ""; msg.textContent = "";
+  if (ACCESS_KEY.indexOf("PASTE") === 0) {
+    msg.className = "err";
+    msg.textContent = "Setup needed: add your Web3Forms access key in the page code.";
+    return;
+  }
+  sendBtn.disabled = true;
+  sendBtn.textContent = "Sending...";
+  var name = document.getElementById("name").value.trim() || "Anonymous";
+  var comment = document.getElementById("comment").value.trim() || "(no comment)";
+  fetch("https://api.web3forms.com/submit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Accept": "application/json" },
+    body: JSON.stringify({
+      access_key: ACCESS_KEY,
+      subject: rating + " star review from " + name,
+      from_name: "Feedback page",
+      name: name,
+      rating: rating + " / 5",
+      message: comment,
+      botcheck: document.getElementById("botcheck").checked
+    })
+  }).then(function (r) { return r.json(); }).then(function (data) {
+    if (data.success) {
+      document.getElementById("card").innerHTML =
+        "<h1>Thank you!</h1><p>Your " + rating + "-star feedback has been sent.</p>";
+    } else { throw new Error(data.message); }
+  }).catch(function () {
+    sendBtn.disabled = false;
+    sendBtn.textContent = "Send feedback";
+    msg.className = "err";
+    msg.textContent = "Couldn't send that. Please try again.";
+  });
+};
+</script>
+</body>
+</html>
